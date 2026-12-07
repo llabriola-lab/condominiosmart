@@ -52,9 +52,16 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/condominiosmart.p12"
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/condominiosmart.p12" >> "$GITHUB_ENV"
-            echo "SIGNED=1" >> "$GITHUB_ENV"
+            # toglie a capo e spazi finiti nel copia-incolla e tiene solo la parte in base64
+            CLEAN=$(printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | grep -oE 'MII[A-Za-z0-9+/=]+' | head -1 || true)
+            echo "Lunghezza della chiave dopo la pulizia: ${#CLEAN} caratteri (attesi circa 3556)"
+            if [ -n "$CLEAN" ] && printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/condominiosmart.p12" 2>/dev/null; then
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/condominiosmart.p12" >> "$GITHUB_ENV"
+              echo "SIGNED=1" >> "$GITHUB_ENV"
+            else
+              echo "::error::Il secret KEYSTORE_BASE64 non è valido: deve essere la riga lunga che inizia con MII, copiata tutta."
+              exit 1
+            fi
           else
             echo "::warning::Secret KEYSTORE_BASE64 mancante: APK non firmato, nessuna Release."
           fi
